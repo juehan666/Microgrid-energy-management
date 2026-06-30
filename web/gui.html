@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>基于 PINN 的微电网能量管理仿真系统</title>
+    <!-- ECharts CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            color: #1e293b;
+            padding: 20px;
+        }
+
+        /* 主容器 */
+        .app-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            overflow: hidden;
+        }
+
+        /* 头部 */
+        .header {
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            padding: 20px 30px;
+        }
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 500;
+        }
+        .header p {
+            opacity: 0.8;
+            margin-top: 6px;
+            font-size: 0.9rem;
+        }
+
+        /* 两列布局 */
+        .main-content {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: stretch;
+        }
+
+        /* 左侧参数面板 */
+        .params-panel {
+            width: 340px;
+            background: #f8fafc;
+            border-right: 1px solid #e2e8f0;
+            padding: 20px;
+            overflow-y: auto;
+            max-height: calc(100vh - 120px);
+        }
+
+        /* 右侧图表区域 */
+        .charts-panel {
+            flex: 1 1 auto;
+            min-width: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* 分组卡片 */
+        .param-group {
+            background: white;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+        }
+        .param-group h3 {
+            font-size: 1.1rem;
+            margin-bottom: 12px;
+            color: #0f172a;
+            border-left: 4px solid #2a5298;
+            padding-left: 12px;
+        }
+        .param-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .param-row label {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #334155;
+        }
+        .param-row input, .param-row select {
+            width: 140px;
+            padding: 6px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            background: white;
+            transition: 0.2s;
+        }
+        .param-row input:focus, .param-row select:focus {
+            outline: none;
+            border-color: #2a5298;
+            box-shadow: 0 0 0 2px rgba(42,82,152,0.2);
+        }
+        /* 按钮组 */
+        .button-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        button {
+            flex: 1;
+            background: white;
+            border: 1px solid #cbd5e1;
+            padding: 10px 0;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+        }
+        button.primary {
+            background: #2a5298;
+            border-color: #2a5298;
+            color: white;
+        }
+        button.primary:hover {
+            background: #1e3c72;
+        }
+        button.danger {
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+        button.danger:hover {
+            background: #fee2e2;
+        }
+        button:active {
+            transform: scale(0.97);
+        }
+
+        /* 图表卡片 */
+        .chart-card {
+            background: white;
+            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+            padding: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .chart-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #1e293b;
+            font-size: 0.9rem;
+        }
+        .chart-container {
+            width: 100%;
+            height: 280px;
+        }
+
+        /* 状态栏 */
+        .status-bar {
+            background: #f1f5f9;
+            border-top: 1px solid #e2e8f0;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #475569;
+        }
+        .status-left {
+            display: flex;
+            gap: 20px;
+        }
+        .status-right {
+            font-family: monospace;
+        }
+        .progress-badge {
+            background: #e2e8f0;
+            padding: 2px 10px;
+            border-radius: 20px;
+        }
+
+        /* 响应式 */
+        @media (max-width: 900px) {
+            .main-content {
+                flex-direction: column;
+                flex-wrap: nowrap;
+            }
+            .params-panel {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid #e2e8f0;
+            }
+            .chart-container {
+                height: 240px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="header">
+        <h1>⚡ 基于 PINN 的微电网能量管理仿真系统</h1>
+        <p>物理信息神经网络 · 混合储能优化 · 实时成本最小化</p>
+    </div>
+
+    <div class="main-content">
+        <!-- 左侧参数设置区 -->
+        <div class="params-panel">
+            <div class="param-group">
+                <h3>🔋 系统参数</h3>
+                <div class="param-row">
+                    <label>电池容量 Qb (kWh)</label>
+                    <input type="number" id="Qb" value="100" step="10">
+                </div>
+                <div class="param-row">
+                    <label>开路电压 Uoc (V)</label>
+                    <input type="number" id="Uoc" value="400" step="1">
+                </div>
+                <div class="param-row">
+                    <label>内阻 R (Ω)</label>
+                    <input type="number" id="R" value="0.2" step="0.01">
+                </div>
+                <div class="param-row">
+                    <label>电价 (元/kWh)</label>
+                    <input type="number" id="price" value="0.8" step="0.05">
+                </div>
+                <div class="param-row">
+                    <label>初始 SOC</label>
+                    <input type="number" id="SOC0" value="0.5" step="0.05" min="0.1" max="0.9">
+                </div>
+                <div class="param-row">
+                    <label>参考 SOC</label>
+                    <input type="number" id="SOCref" value="0.5" step="0.05" min="0.1" max="0.9">
+                </div>
+                <div class="param-row">
+                    <label>终端权重 α</label>
+                    <input type="number" id="alpha" value="10" step="1">
+                </div>
+                <div class="param-row">
+                    <label>起始时间 t0 (s)</label>
+                    <input type="number" id="t0" value="0" step="1">
+                </div>
+                <div class="param-row">
+                    <label>结束时间 tf (s)</label>
+                    <input type="number" id="tf" value="3600" step="100">
+                </div>
+            </div>
+
+            <div class="param-group">
+                <h3>🧠 PINN 超参数</h3>
+                <div class="param-row">
+                    <label>隐藏层数</label>
+                    <input type="number" id="hidden_layers" value="4" min="1" max="10">
+                </div>
+                <div class="param-row">
+                    <label>每层神经元数</label>
+                    <input type="number" id="neurons" value="64" step="16">
+                </div>
+                <div class="param-row">
+                    <label>学习率</label>
+                    <input type="number" id="lr" value="0.001" step="0.0001">
+                </div>
+                <div class="param-row">
+                    <label>训练轮数</label>
+                    <input type="number" id="epochs" value="500" step="100">
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button id="startBtn" class="primary">🚀 开始仿真</button>
+                <button id="stopBtn" class="danger">⏹️ 停止</button>
+                <button id="resetBtn">🔄 重置参数</button>
+                <button id="exportBtn">📎 导出结果</button>
+            </div>
+        </div>
+
+        <!-- 右侧图表区 -->
+        <div class="charts-panel">
+            <div class="chart-card">
+                <div class="chart-title">📊 实时功率曲线</div>
+                <div id="powerChart" class="chart-container"></div>
+                <div style="font-size:12px; color:#64748b; margin-top:4px;">P_load · P_pv · P_wind · P_grid · P_b</div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">🔋 实时 SOC 曲线</div>
+                <div id="socChart" class="chart-container"></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">📈 协态变量 λ(t)</div>
+                <div id="lamChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部状态栏 -->
+    <div class="status-bar">
+        <div class="status-left">
+            <span>🟢 状态：</span>
+            <span id="statusText">就绪</span>
+            <span class="progress-badge" id="progressInfo">未训练</span>
+        </div>
+        <div class="status-right">
+            💰 总购电成本：<span id="totalCost">--</span> 元
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- 图表实例 ----------
+    let powerChart, socChart, lamChart;
+    let realtimeTimer = null;
+    let latestData = null;
+    const realtimeState = {
+        t: [],
+        P_load: [],
+        P_pv: [],
+        P_wind: [],
+        P_grid: [],
+        P_b: [],
+        SOC: [],
+        total_cost: 0,
+        cursor: 0,
+        dataset: null
+    };
+
+    // 模拟数据生成函数 (待接入后端后替换)
+    function generateMockData(params) {
+        const t0 = parseFloat(params.t0);
+        const tf = parseFloat(params.tf);
+        const points = 200;
+        const t = Array.from({length: points}, (_, i) => t0 + (tf - t0) * i / (points - 1));
+        
+        // 模拟功率曲线 (正弦扰动+噪声)
+        const P_load = t.map(ti => 12 + 6 * Math.sin(2 * Math.PI * (ti - t0)/(tf - t0)) + (Math.random() - 0.5) * 1.8);
+        const P_pv = t.map(ti => {
+            const phase = (ti - t0) / (tf - t0);
+            const shape = Math.max(0, Math.sin(Math.PI * phase));
+            return 6 * shape + (Math.random() - 0.5) * 0.6;
+        });
+        const P_wind = t.map(ti => 4 + 2 * Math.sin(2 * Math.PI * (ti - t0)/(tf - t0) + 0.6) + (Math.random() - 0.5) * 0.8);
+        const P_grid = P_load.map((pl, idx) => Math.max(0, pl - P_pv[idx] - P_wind[idx]));
+        // 平衡方程: P_b = P_pv + P_wind + P_grid
+        const P_b = P_grid.map((pg, idx) => pg + P_pv[idx] + P_wind[idx]);
+        
+        // SOC 动态模拟
+        const Qb = parseFloat(params.Qb);
+        const Uoc = parseFloat(params.Uoc);
+        const SOC0 = parseFloat(params.SOC0);
+        let SOC = [SOC0];
+        let dt = (tf - t0) / (points - 1);
+        for (let i = 1; i < points; i++) {
+            let I_b = P_b[i-1] / Uoc;   // 电流近似
+            let deltaSOC = -I_b * dt / Qb;
+            let newSOC = SOC[i-1] + deltaSOC;
+            newSOC = Math.min(0.8, Math.max(0.2, newSOC));
+            SOC.push(newSOC);
+        }
+        // 协态变量 λ (指数衰减模拟)
+        const lam = t.map(ti => 5 * Math.exp(-2 * (ti - t0)/(tf - t0)) + 0.5);
+        
+        // 电网购电成本 (时间变化价格)
+        const price_grid = t.map(ti => 0.6 + 0.4 * Math.sin(2 * Math.PI * (ti - t0)/(tf - t0) - 0.4));
+        // 总成本积分
+        let total_cost = 0;
+        for (let i = 0; i < points-1; i++) {
+            total_cost += P_grid[i] * price_grid[i] * dt / 3600;   // 元
+        }
+        
+        return { t, P_load, P_pv, P_wind, P_grid, P_b, SOC, lam, price_grid, total_cost };
+    }
+
+    // 更新图表 (统一刷新)
+    function updateCharts(data) {
+        // 功率曲线
+        powerChart.setOption({
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['负载 P_load', '光伏 P_pv', '风电 P_wind', '电网 P_grid', '电池 P_b'] },
+            xAxis: { name: '时间 (s)', type: 'value' },
+            yAxis: { name: '功率 (kW)' },
+            series: [
+                { name: '负载 P_load', type: 'line', data: data.P_load, smooth: true, lineStyle: { width: 2, color: '#2563eb' } },
+                { name: '光伏 P_pv', type: 'line', data: data.P_pv, smooth: true, lineStyle: { width: 2, color: '#f59e0b' } },
+                { name: '风电 P_wind', type: 'line', data: data.P_wind, smooth: true, lineStyle: { width: 2, color: '#10b981' } },
+                { name: '电网 P_grid', type: 'line', data: data.P_grid, smooth: true, lineStyle: { width: 2, color: '#ef4444' } },
+                { name: '电池 P_b', type: 'line', data: data.P_b, smooth: true, lineStyle: { width: 2, color: '#6366f1' } }
+            ]
+        });
+        
+        // SOC 轨迹
+        socChart.setOption({
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['SOC'] },
+            xAxis: { name: '时间 (s)', type: 'value' },
+            yAxis: { name: 'SOC', min: 0.15, max: 0.85 },
+            series: [
+                { name: 'SOC', type: 'line', data: data.SOC, smooth: true, lineStyle: { width: 2, color: '#2a5298' } }
+            ]
+        });
+        
+        // 协态变量
+        lamChart.setOption({
+            tooltip: { trigger: 'axis' },
+            xAxis: { name: '时间 (s)', type: 'value' },
+            yAxis: { name: 'λ(t)' },
+            series: [{ name: '协态变量', type: 'line', data: data.lam, smooth: true, lineStyle: { width: 2, color: '#f97316' } }]
+        });
+        
+        // 更新状态栏成本
+        document.getElementById('totalCost').innerText = data.total_cost.toFixed(2);
+    }
+
+    // 获取当前界面参数 (对象)
+    function getParams() {
+        return {
+            Qb: parseFloat(document.getElementById('Qb').value),
+            Uoc: parseFloat(document.getElementById('Uoc').value),
+            R: parseFloat(document.getElementById('R').value),
+            price: parseFloat(document.getElementById('price').value),
+            SOC0: parseFloat(document.getElementById('SOC0').value),
+            SOCref: parseFloat(document.getElementById('SOCref').value),
+            alpha: parseFloat(document.getElementById('alpha').value),
+            t0: parseFloat(document.getElementById('t0').value),
+            tf: parseFloat(document.getElementById('tf').value),
+            hidden_layers: parseInt(document.getElementById('hidden_layers').value),
+            neurons: parseInt(document.getElementById('neurons').value),
+            lr: parseFloat(document.getElementById('lr').value),
+            epochs: parseInt(document.getElementById('epochs').value)
+        };
+    }
+
+    // 重置所有参数为默认值
+    function resetParams() {
+        document.getElementById('Qb').value = '100';
+        document.getElementById('Uoc').value = '48';
+        document.getElementById('R').value = '0.2';
+        document.getElementById('price').value = '0.8';
+        document.getElementById('SOC0').value = '0.5';
+        document.getElementById('SOCref').value = '0.5';
+        document.getElementById('alpha').value = '10';
+        document.getElementById('t0').value = '0';
+        document.getElementById('tf').value = '3600';
+        document.getElementById('hidden_layers').value = '4';
+        document.getElementById('neurons').value = '64';
+        document.getElementById('lr').value = '0.001';
+        document.getElementById('epochs').value = '500';
+        updateStatus('参数已重置', '就绪');
+        // 可选：清空图表
+    }
+
+    // 状态更新
+    function updateStatus(msg, progressMsg = null) {
+        document.getElementById('statusText').innerText = msg;
+        if (progressMsg) document.getElementById('progressInfo').innerText = progressMsg;
+        else document.getElementById('progressInfo').innerText = msg;
+    }
+
+    // 从本地 HTTP 读取 Python 输出的 JSON
+    async function fetchSimulationData() {
+        const response = await fetch(`sim_data.json?ts=${Date.now()}`);
+        if (!response.ok) {
+            throw new Error('无法读取 sim_data.json');
+        }
+        return response.json();
+    }
+
+    // 仿真主流程（含状态反馈）
+    let abortController = null; // 用于中止请求（可选）
+    function resetRealtimeStateFromData(data) {
+        realtimeState.t = [];
+        realtimeState.P_load = [];
+        realtimeState.P_pv = [];
+        realtimeState.P_wind = [];
+        realtimeState.P_grid = [];
+        realtimeState.P_b = [];
+        realtimeState.SOC = [];
+        realtimeState.total_cost = data.total_cost || 0;
+        realtimeState.cursor = 0;
+        realtimeState.dataset = data;
+    }
+
+    function pushRealtimePointsFromData(count) {
+        if (!realtimeState.dataset || !realtimeState.dataset.t) {
+            return false;
+        }
+        const data = realtimeState.dataset;
+        const total = data.t.length;
+        for (let i = 0; i < count; i++) {
+            const idx = realtimeState.cursor;
+            if (idx >= total) {
+                return false;
+            }
+            const tValue = data.t[idx];
+            realtimeState.P_load.push([tValue, data.P_load[idx]]);
+            realtimeState.P_pv.push([tValue, data.P_pv[idx]]);
+            realtimeState.P_wind.push([tValue, data.P_wind[idx]]);
+            realtimeState.P_grid.push([tValue, data.P_grid[idx]]);
+            realtimeState.P_b.push([tValue, data.P_b[idx]]);
+            realtimeState.SOC.push([tValue, data.SOC[idx]]);
+            realtimeState.cursor += 1;
+        }
+        return true;
+    }
+
+    function refreshRealtimeCharts() {
+        powerChart.setOption({
+            series: [
+                { data: realtimeState.P_load },
+                { data: realtimeState.P_pv },
+                { data: realtimeState.P_wind },
+                { data: realtimeState.P_grid },
+                { data: realtimeState.P_b }
+            ]
+        });
+        socChart.setOption({
+            series: [{ data: realtimeState.SOC }]
+        });
+        document.getElementById('totalCost').innerText = realtimeState.total_cost.toFixed(2);
+    }
+
+    function startRealtimeSimulation(data) {
+        if (realtimeTimer) {
+            clearInterval(realtimeTimer);
+        }
+        resetRealtimeStateFromData(data);
+        pushRealtimePointsFromData(5);
+        refreshRealtimeCharts();
+        realtimeTimer = setInterval(() => {
+            const hasMore = pushRealtimePointsFromData(3);
+            refreshRealtimeCharts();
+            if (!hasMore) {
+                clearInterval(realtimeTimer);
+                realtimeTimer = null;
+                updateStatus('仿真完成', '完成');
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+                document.getElementById('exportBtn').disabled = false;
+            }
+        }, 600);
+    }
+    async function startSimulation() {
+        if (abortController) {
+            // 如果有正在进行的请求，先中止（简单处理）
+            abortController.abort();
+        }
+        // 获取参数
+        const params = getParams();
+        updateStatus('仿真训练中...', `训练中 (0/${params.epochs})`);
+        document.getElementById('startBtn').disabled = true;
+        document.getElementById('stopBtn').disabled = false;
+        document.getElementById('exportBtn').disabled = true;
+        
+        try {
+            const data = await fetchSimulationData();
+            latestData = data;
+            startRealtimeSimulation(data);
+        } catch (error) {
+            if (error.name === 'AbortError') {
+                updateStatus('已停止', '停止');
+            } else {
+                console.error(error);
+                updateStatus('仿真失败，请检查后端', '错误');
+                alert('仿真失败：' + error.message);
+            }
+        } finally {
+            abortController = null;
+        }
+    }
+
+    function stopSimulation() {
+        if (abortController) {
+            abortController.abort();
+            abortController = null;
+            updateStatus('正在停止...', '已停止');
+        }
+        if (realtimeTimer) {
+            clearInterval(realtimeTimer);
+            realtimeTimer = null;
+            updateStatus('已停止', '停止');
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('exportBtn').disabled = false;
+        } else {
+            updateStatus('无进行中的任务', '空闲');
+        }
+    }
+
+    // 导出结果（基于当前图表数据，简单导出为JSON文件）
+    function exportResults() {
+        // 从图表获取数据较为复杂，简便起见，我们重新从模拟函数获取数据并保存
+        const data = latestData || generateMockData(getParams());
+        const jsonStr = JSON.stringify(data, null, 2);
+        const blob = new Blob([jsonStr], {type: 'application/json'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `simulation_results_${new Date().toISOString().slice(0,19)}.json`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+        updateStatus('结果已导出', '导出完成');
+    }
+
+    // 初始化图表和事件
+    window.onload = () => {
+        powerChart = echarts.init(document.getElementById('powerChart'));
+        socChart = echarts.init(document.getElementById('socChart'));
+        lamChart = echarts.init(document.getElementById('lamChart'));
+        
+        // 初始展示空图或默认示例
+        const defaultParams = getParams();
+        fetchSimulationData()
+            .then((data) => {
+                latestData = data;
+                resetRealtimeStateFromData(data);
+                pushRealtimePointsFromData(10);
+                updateCharts({
+                    P_load: realtimeState.P_load,
+                    P_pv: realtimeState.P_pv,
+                    P_wind: realtimeState.P_wind,
+                    P_grid: realtimeState.P_grid,
+                    P_b: realtimeState.P_b,
+                    SOC: realtimeState.SOC,
+                    lam: generateMockData(defaultParams).lam,
+                    total_cost: realtimeState.total_cost
+                });
+            })
+            .catch(() => {
+                const fallback = generateMockData(defaultParams);
+                latestData = fallback;
+                updateCharts(fallback);
+            });
+        updateStatus('就绪', '等待操作');
+        
+        // 绑定按钮事件
+        document.getElementById('startBtn').addEventListener('click', startSimulation);
+        document.getElementById('stopBtn').addEventListener('click', stopSimulation);
+        document.getElementById('resetBtn').addEventListener('click', resetParams);
+        document.getElementById('exportBtn').addEventListener('click', exportResults);
+        
+        // 停止按钮初始禁用
+        document.getElementById('stopBtn').disabled = true;
+        document.getElementById('exportBtn').disabled = false;  // 有默认数据可导出
+    };
+</script>
+</body>
+</html>
