@@ -1,15 +1,6 @@
 \# 微电网能源管理智能仿真平台
 
 
-
-\[!\[Python](https://img.shields.io/badge/Python-3.9+-blue.svg)](https://python.org)
-
-\[!\[PyTorch](https://img.shields.io/badge/PyTorch-2.0+-red.svg)](https://pytorch.org)
-
-\[!\[License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-
-
-
 一个面向直流微电网的\*\*交互式能源管理仿真系统\*\*。该系统结合了物理模型与智能优化算法，通过直观的Web界面展示复杂工况下的能量流动与最优调度策略。
 
 
@@ -245,8 +236,6 @@ python src/main.py
 \- 邮箱：hanjuesx@163.com
 
 
-
-```
 
 
 
